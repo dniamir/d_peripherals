@@ -22,6 +22,12 @@ impl From<CommError> for ChipError {
 pub trait CommProvider {
     async fn write_read(&self, regs: &[u8], reg_vals: &mut [u8]) -> Result<(), CommError>;  
     async fn write(&self, regs: &[u8], reg_vals: &[u8]) -> Result<(), CommError>;
+
+    /// Write to a device that is documented to not ACK this transfer (eg soft resets, wake-up commands).
+    /// Implementations should treat an address/data NACK as success instead of an error.
+    async fn write_expect_nack(&self, regs: &[u8], reg_vals: &[u8]) -> Result<(), CommError> {
+        self.write(regs, reg_vals).await
+    }
 }
 
 // Struct definition
@@ -73,6 +79,15 @@ where
     }
 
     // Basic function to write a single 8 bit register
+    // Write a register where the device is not expected to ACK (eg soft reset)
+    pub async fn write_reg_expect_nack(&self, reg: u8, reg_val: u8) -> Result<(), ChipError> {
+        d_info!("Write Register (NACK expected): 0x{:X}, {:b}, 0x{:X}, {}", reg, reg_val, reg_val, reg_val);
+        DLogger::hold();
+        let result = self.comm.write_expect_nack(&[reg], &[reg_val]).await;
+        DLogger::release();
+        Ok(result?)
+    }
+
     pub async fn write_reg(&self, reg: u8, reg_val: u8) -> Result<(), ChipError> {
             
         // Log write

@@ -101,8 +101,8 @@ where
         DLogger::hold();
         let hold_count = DLogger::get_hold_count();
 
-        // Ignore a returned error, since ACK will likely not be returned
-        let _ = self.chip.comm.true_raw_write(0x2F, 0).await;
+        // The chip resets mid-transfer and does not ACK the data byte; NACK is treated as success
+        let _ = self.chip.comm.true_raw_write_expect_nack(0x2F, 0).await;
         self.chip.comm.reset_shadow();
         
         // Return hold count

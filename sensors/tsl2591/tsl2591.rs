@@ -89,8 +89,11 @@ where
         DLogger::hold();
         let hold_count = DLogger::get_hold_count();
 
-        // Ignore a returned error, since ACK will likely not be returned
-        let _ = self.chip.write_field_str("SRESET", 1).await;
+        // The chip resets mid-transfer and does not ACK; NACK is treated as success.
+        // SRESET clears every register, so the rest of CONTROL doesn't need to be preserved.
+        if let Some(field) = TSL2591FieldMap::get_write_field("SRESET") {
+            let _ = self.chip.write_reg_expect_nack(field.reg, 1 << field.offset).await;
+        }
 
         // Return hold count
         DLogger::set_hold(hold_count);
